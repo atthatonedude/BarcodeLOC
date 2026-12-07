@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="BarcodeLOC.Android/BarcodeLOC.Android.csproj" />
+  <Project Path="BarcodeLOC/BarcodeLOC.csproj" />
+</Solution>
