@@ -1,0 +1,63 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* One white panel: the barcode with its text underneath. Clickable when OnClick is set. *@
+<div class="barcode-card @(Clickable ? "clickable" : null)"
+     role="@(Clickable ? "button" : null)"
+     tabindex="@(Clickable ? "0" : null)"
+     title="@Tooltip"
+     @onclick="OnClick"
+     @onkeydown="OnKeyDown">
+    <canvas class="barcode" @ref="canvas" role="img" aria-label="@(HasValue ? $"Barcode {Value}" : "No barcode")"></canvas>
+    <div class="barcode-text @(HasValue ? null : "empty")">@(HasValue ? Value : EmptyText)</div>
+</div>
+
+@code {
+    /// <summary>The text to encode. Nothing is drawn when empty.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>Shown under the empty barcode area when there is no value.</summary>
+    [Parameter] public string? EmptyText { get; set; }
+
+    [Parameter] public string? Tooltip { get; set; }
+
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private ElementReference canvas;
+    private string? drawnValue;
+    private bool drawn;
+
+    private bool HasValue => !string.IsNullOrEmpty(Value);
+    private bool Clickable => OnClick.HasDelegate;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (drawn && drawnValue == Value)
+            return;
+
+        drawn = true;
+        drawnValue = Value;
+        int[] modules = HasValue && Code128.IsEncodable(Value!) ? Code128.Encode(Value!) : [];
+        // Drawn in JavaScript at the screen's real pixel size, with every bar a whole number of pixels wide,
+        // so the bars stay sharp and scanners can read them.
+        await JS.InvokeVoidAsync("barcodeLoc.drawBarcode", canvas, modules, Code128.QuietZoneModules);
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (Clickable && e.Key is "Enter" or " ")
+            await OnClick.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("barcodeLoc.forgetBarcode", canvas);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is already gone.
+        }
+    }
+}
