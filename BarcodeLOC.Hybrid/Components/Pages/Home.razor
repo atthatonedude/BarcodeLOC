@@ -1,0 +1,250 @@
+@page "/"
+@implements IAsyncDisposable
+@inject IWildcardStore Store
+@inject IBarcodeScanner Scanner
+@inject BackButton BackButton
+@inject IJSRuntime JS
+
+<section class="kit">
+    <label class="kit-label" for="kit-number">Kit number:</label>
+    <input id="kit-number"
+           @ref="kitInput"
+           class="text-input kit-input"
+           type="text"
+           inputmode="numeric"
+           pattern="[0-9]*"
+           autocomplete="off"
+           placeholder="e.g. 123"
+           value="@kitNumber"
+           @oninput="OnKitNumberInput" />
+</section>
+<p class="status" role="status">@(kitNumber.Length == 0 ? "Enter a number to generate barcodes." : "")</p>
+
+<BarcodeCard Value="@KitValue(KitBarcodes.WaPrefix)" EmptyText="@KitBarcodes.WaPrefix" />
+<BarcodeCard Value="@KitValue(KitBarcodes.InPrefix)" EmptyText="@KitBarcodes.InPrefix" />
+
+<section class="wildcards" aria-label="Wildcard barcodes">
+    <h2 class="wildcard-title">Wildcard @(page + 1) of @Wildcards.Count</h2>
+
+    <div class="carousel" @ref="carousel">
+        @for (int i = 0; i < Wildcards.Count; i++)
+        {
+            int index = i;
+            <div class="carousel-page" aria-label="Wildcard @(index + 1)">
+                <BarcodeCard Value="@wildcards[index]"
+                             EmptyText="@Wildcards.EmptyText(index, Scanner.IsSupported)"
+                             Tooltip="Click to edit this wildcard"
+                             OnClick="() => OpenEditor(index)" />
+            </div>
+        }
+    </div>
+
+    <div class="pager">
+        <button type="button" class="pager-arrow" aria-label="Previous wildcard"
+                disabled="@(page == 0)" @onclick="() => GoToPage(page - 1)">◀</button>
+        <div class="dots">
+            @for (int i = 0; i < Wildcards.Count; i++)
+            {
+                int index = i;
+                <button type="button" class="dot @(index == page ? "current" : null)"
+                        aria-label="Wildcard @(index + 1)" aria-current="@(index == page ? "true" : null)"
+                        @onclick="() => GoToPage(index)"></button>
+            }
+        </div>
+        <button type="button" class="pager-arrow" aria-label="Next wildcard"
+                disabled="@(page == Wildcards.Count - 1)" @onclick="() => GoToPage(page + 1)">▶</button>
+    </div>
+    <p class="hint">@(OperatingSystem.IsAndroid() ? "Swipe left or right · tap a barcode to edit" : "Use the arrows to switch · click a barcode to edit")</p>
+</section>
+
+@if (editing is int editIndex)
+{
+    <WildcardEditor @key="editIndex"
+                    Index="editIndex"
+                    InitialValue="@wildcards[editIndex]"
+                    CanScan="@(editIndex == Wildcards.ScanSlot && Scanner.IsSupported)"
+                    Scanning="scanning"
+                    ScanError="@scanError"
+                    OnSave="value => SaveWildcard(editIndex, value)"
+                    OnClear="() => SaveWildcard(editIndex, string.Empty)"
+                    OnCancel="CloseEditor"
+                    OnScan="ScanAsync" />
+}
+
+@if (toast is not null)
+{
+    <div class="toast" role="status">@toast</div>
+}
+
+@code {
+    private string kitNumber = string.Empty;
+    private string[] wildcards = new string[Wildcards.Count];
+    private int page;
+
+    private int? editing;
+    private bool scanning;
+    private string? scanError;
+
+    private string? toast;
+    private CancellationTokenSource? toastTimer;
+
+    private ElementReference kitInput;
+    private ElementReference carousel;
+    private DotNetObjectReference<Home>? self;
+    private IDisposable? backRegistration;
+
+    protected override void OnInitialized()
+    {
+        wildcards = Store.Load();
+        backRegistration = BackButton.Register(OnBackButton);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        self = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("barcodeLoc.digitsOnly", kitInput);
+        await JS.InvokeVoidAsync("barcodeLoc.initCarousel", carousel, self);
+        // Ready to type straight away on Windows. (On a phone this would pop the keyboard over the barcodes.)
+        if (!OperatingSystem.IsAndroid())
+            await kitInput.FocusAsync();
+    }
+
+    private string? KitValue(string prefix) => kitNumber.Length == 0 ? null : prefix + kitNumber;
+
+    private void OnKitNumberInput(ChangeEventArgs e) =>
+        kitNumber = KitBarcodes.DigitsOnly(e.Value?.ToString());
+
+    // ---------------- Carousel ----------------
+
+    private async Task GoToPage(int target)
+    {
+        page = Math.Clamp(target, 0, Wildcards.Count - 1);
+        await JS.InvokeVoidAsync("barcodeLoc.scrollToPage", carousel, page);
+    }
+
+    /// <summary>Called from JavaScript as the carousel is swiped.</summary>
+    [JSInvokable]
+    public Task OnCarouselPageChanged(int newPage) => InvokeAsync(() =>
+    {
+        newPage = Math.Clamp(newPage, 0, Wildcards.Count - 1);
+        if (newPage == page)
+            return;
+        page = newPage;
+        StateHasChanged();
+    });
+
+    // ---------------- Editing ----------------
+
+    private void OpenEditor(int index)
+    {
+        editing = index;
+        scanError = null;
+    }
+
+    private void CloseEditor()
+    {
+        editing = null;
+        scanError = null;
+    }
+
+    private void SaveWildcard(int index, string value)
+    {
+        wildcards[index] = value;
+        Store.Save(index, value);
+        CloseEditor();
+    }
+
+    private async Task ScanAsync()
+    {
+        if (scanning)
+            return;
+
+        scanning = true;
+        scanError = null;
+        string? text;
+        try
+        {
+            text = await Scanner.ScanAsync();
+        }
+        catch (Exception ex)
+        {
+            scanError = "Could not open the camera: " + ex.Message;
+            return;
+        }
+        finally
+        {
+            scanning = false;
+        }
+
+        if (text is null || editing != Wildcards.ScanSlot)
+            return; // cancelled, or the dialog was closed meanwhile
+
+        string? problem = Wildcards.CheckScanned(text);
+        if (problem is not null)
+        {
+            scanError = "Can't use this barcode. " + problem;
+            return;
+        }
+
+        SaveWildcard(Wildcards.ScanSlot, text);
+        ShowToast($"Scanned: {text}");
+    }
+
+    private bool OnBackButton()
+    {
+        if (editing is null)
+            return false;
+
+        _ = InvokeAsync(() =>
+        {
+            CloseEditor();
+            StateHasChanged();
+        });
+        return true;
+    }
+
+    // ---------------- Toast ----------------
+
+    private void ShowToast(string message)
+    {
+        toastTimer?.Cancel();
+        toastTimer = new CancellationTokenSource();
+        toast = message;
+        _ = HideToastLater(toastTimer.Token);
+    }
+
+    private async Task HideToastLater(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2.5), token);
+        }
+        catch (TaskCanceledException)
+        {
+            return; // a newer message replaced this one
+        }
+        await InvokeAsync(() =>
+        {
+            toast = null;
+            StateHasChanged();
+        });
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        backRegistration?.Dispose();
+        toastTimer?.Cancel();
+        try
+        {
+            await JS.InvokeVoidAsync("barcodeLoc.disposeCarousel", carousel);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is already gone.
+        }
+        self?.Dispose();
+    }
+}

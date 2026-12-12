@@ -1,0 +1,119 @@
+@inject IJSRuntime JS
+
+@* Dialog for changing one wildcard: type a value, scan one (wildcard 3 on Android), or clear it. *@
+<div class="dialog-backdrop" @onclick="OnCancel">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="wildcard-dialog-title" tabindex="-1"
+         @onclick:stopPropagation="true" @onkeydown="OnDialogKeyDown">
+        <h2 id="wildcard-dialog-title">Wildcard @(Index + 1)</h2>
+
+        @if (CanScan)
+        {
+            <button type="button" class="button scan" disabled="@Scanning" @onclick="OnScan">
+                @(Scanning ? "Opening camera…" : "Scan with camera")
+            </button>
+            <div class="or">or type it in</div>
+        }
+
+        <input @ref="input"
+               class="text-input"
+               type="text"
+               value="@draft"
+               @oninput="OnInput"
+               @onkeydown="OnInputKeyDown"
+               maxlength="@Wildcards.MaxLength"
+               placeholder="Type a value"
+               autocomplete="off"
+               autocapitalize="off"
+               autocorrect="off"
+               spellcheck="false"
+               enterkeyhint="done"
+               aria-label="Wildcard @(Index + 1) value"
+               aria-describedby="wildcard-dialog-message" />
+
+        <div class="dialog-info">
+            <span id="wildcard-dialog-message" class="@(Message is null ? null : "error")" role="status">@Message</span>
+            <span class="count">@draft.Length/@Wildcards.MaxLength</span>
+        </div>
+
+        <div class="dialog-buttons">
+            <button type="button" class="button quiet" @onclick="OnClear">Clear</button>
+            <span class="spacer"></span>
+            <button type="button" class="button quiet" @onclick="OnCancel">Cancel</button>
+            <button type="button" class="button primary" @onclick="Save">Save</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public int Index { get; set; }
+
+    /// <summary>The value when the dialog opened.</summary>
+    [Parameter] public string InitialValue { get; set; } = string.Empty;
+
+    /// <summary>Show the "Scan with camera" button.</summary>
+    [Parameter] public bool CanScan { get; set; }
+
+    /// <summary>True while the camera screen is open.</summary>
+    [Parameter] public bool Scanning { get; set; }
+
+    /// <summary>A problem reported by the page, e.g. a scanned barcode that can't be used.</summary>
+    [Parameter] public string? ScanError { get; set; }
+
+    [Parameter] public EventCallback<string> OnSave { get; set; }
+    [Parameter] public EventCallback OnClear { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback OnScan { get; set; }
+
+    private ElementReference input;
+    private string draft = string.Empty;
+    private string? typedError;
+    private string? shownScanError;
+
+    private string? Message => typedError ?? ScanError;
+
+    protected override void OnInitialized() => draft = InitialValue;
+
+    protected override void OnParametersSet()
+    {
+        // A new scan problem replaces any older typing problem.
+        if (ScanError != shownScanError)
+        {
+            shownScanError = ScanError;
+            if (ScanError is not null)
+                typedError = null;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await JS.InvokeVoidAsync("barcodeLoc.focusAndSelect", input);
+    }
+
+    private void OnInput(ChangeEventArgs e)
+    {
+        draft = e.Value?.ToString() ?? string.Empty;
+        typedError = null;
+    }
+
+    private async Task Save()
+    {
+        string value = draft.Trim();
+        typedError = Wildcards.CheckTyped(value);
+        if (typedError is null)
+            await OnSave.InvokeAsync(value);
+    }
+
+    // Enter in the text box saves (only there, so Enter on a focused button still just presses that button).
+    private async Task OnInputKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await Save();
+    }
+
+    private async Task OnDialogKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            await OnCancel.InvokeAsync();
+    }
+}
