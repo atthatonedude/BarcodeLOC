@@ -2,12 +2,14 @@ THIRD-PARTY NOTICES
 
 Barcode Creator is Copyright (c) 2026 Anthony Cubillas. All rights reserved (see LICENSE).
 
-Barcode Creator includes the following third-party components, which are NOT owned by
-Anthony Cubillas and are used under their own license terms below. Those terms apply only
-to those components, not to the rest of Barcode Creator.
+This repository contains three Barcode Creator apps: the Windows app (BarcodeLOC), the
+Android app (BarcodeLOC.Android) and the .NET MAUI Blazor Hybrid app (BarcodeLOC.Hybrid).
+They include the following third-party components, which are NOT owned by Anthony Cubillas
+and are used under their own license terms below. Those terms apply only to those
+components, not to the rest of Barcode Creator.
 
 --------------------------------------------------------------------------------
-ZXing.Net 0.16.11 (Android version only)
+ZXing.Net 0.16.11 (the Android app, and the Hybrid app on Android)
 Used for: decoding barcodes from the phone camera (on-device only).
 Author:   Michael Jahn and contributors (port of the ZXing project)
 Project:  https://github.com/micjahn/ZXing.Net/
@@ -27,7 +29,7 @@ limitations under the License.
 --------------------------------------------------------------------------------
 
 --------------------------------------------------------------------------------
-.NET, .NET MAUI and ASP.NET Core Blazor (Android and Windows versions)
+.NET, .NET MAUI and ASP.NET Core Blazor (.NET: all apps; MAUI and Blazor: the Hybrid app)
 Used for: the app runtime, the app window/screens (.NET MAUI) and the user interface (Blazor).
 Author:   .NET Foundation and Contributors
 Projects: https://github.com/dotnet/runtime  https://github.com/dotnet/maui
@@ -54,6 +56,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The Android version also contains Google's AndroidX libraries (Apache License 2.0,
-see the ZXing.Net section above for the license text), which .NET MAUI uses.
+The Hybrid app on Android also contains Google's AndroidX libraries (Apache License 2.0,
+see the ZXing.Net section above), which .NET MAUI uses.
 --------------------------------------------------------------------------------

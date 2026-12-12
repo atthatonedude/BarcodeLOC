@@ -1,0 +1,110 @@
+﻿<Window x:Class="BarcodeLOC.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:BarcodeLOC"
+        mc:Ignorable="d"
+        Title="Barcode Creator" Width="440" SizeToContent="Height"
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="BarcodePanel" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#CCCCCC"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="Margin" Value="0,6"/>
+        </Style>
+        <Style x:Key="BarcodeImage" TargetType="Image">
+            <Setter Property="Height" Value="70"/>
+            <Setter Property="Stretch" Value="Fill"/>
+            <Setter Property="RenderOptions.EdgeMode" Value="Aliased"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+        </Style>
+        <Style x:Key="BarcodeLabel" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="14" Background="#F5F5F5">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Number input -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
+            <TextBlock Text="Kit number:" VerticalAlignment="Center" FontSize="16" Margin="0,0,10,0"/>
+            <TextBox x:Name="NumberInput" Width="160" FontSize="16" Padding="4,2"
+                     TextChanged="NumberInput_TextChanged"
+                     PreviewTextInput="NumberInput_PreviewTextInput"
+                     DataObject.Pasting="NumberInput_Pasting"/>
+        </StackPanel>
+        <TextBlock Grid.Row="1" x:Name="StatusText" Foreground="Gray" Margin="0,0,0,8"
+                   Text="Enter a number to generate barcodes."/>
+
+        <!-- KIT WA barcode -->
+        <Border Grid.Row="2" Style="{StaticResource BarcodePanel}">
+            <StackPanel>
+                <Image x:Name="WaBarcode" Style="{StaticResource BarcodeImage}"/>
+                <TextBlock x:Name="WaText" Style="{StaticResource BarcodeLabel}" Text="KITWA"/>
+            </StackPanel>
+        </Border>
+
+        <!-- KIT IN barcode -->
+        <Border Grid.Row="3" Style="{StaticResource BarcodePanel}">
+            <StackPanel>
+                <Image x:Name="InBarcode" Style="{StaticResource BarcodeImage}"/>
+                <TextBlock x:Name="InText" Style="{StaticResource BarcodeLabel}" Text="KITIN"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Wildcard barcodes: 3 saved slots, click the barcode to edit, arrows to switch -->
+        <StackPanel Grid.Row="4" Margin="0,4,0,0">
+            <TextBlock x:Name="WildcardTitle" Text="Wildcard 1" FontSize="14" FontWeight="SemiBold" Foreground="#555555"/>
+
+            <Border x:Name="WildcardPanel" Style="{StaticResource BarcodePanel}" Cursor="Hand"
+                    ToolTip="Click to edit this wildcard"
+                    MouseLeftButtonUp="WildcardPanel_MouseLeftButtonUp">
+                <Grid>
+                    <StackPanel x:Name="WildcardDisplay">
+                        <Image x:Name="WildcardBarcode" Style="{StaticResource BarcodeImage}"/>
+                        <TextBlock x:Name="WildcardText" Style="{StaticResource BarcodeLabel}"/>
+                    </StackPanel>
+
+                    <!-- Editor overlays the barcode while editing, so the panel keeps its size -->
+                    <StackPanel x:Name="WildcardEditor" Visibility="Collapsed" VerticalAlignment="Center" Cursor="Arrow">
+                        <TextBox x:Name="WildcardInput" FontSize="16" Padding="4,2"
+                                 KeyDown="WildcardInput_KeyDown"/>
+                        <TextBlock x:Name="WildcardError" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                            <Button Content="Clear" Width="70" Margin="0,0,8,0" Click="WildcardClear_Click"/>
+                            <Button Content="Cancel" Width="70" Margin="0,0,8,0" Click="WildcardCancel_Click"/>
+                            <Button Content="Save" Width="70" Click="WildcardSave_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="WildcardPrev" Grid.Column="0" Content="◀" Width="40" Click="WildcardPrev_Click"/>
+                <TextBlock x:Name="WildcardDots" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           FontSize="14" Foreground="#555555" FontFamily="Segoe UI Symbol"/>
+                <Button x:Name="WildcardNext" Grid.Column="2" Content="▶" Width="40" Click="WildcardNext_Click"/>
+            </Grid>
+        </StackPanel>
+    </Grid>
+</Window>
