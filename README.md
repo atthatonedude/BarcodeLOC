@@ -1,20 +1,38 @@
 # Barcode Creator
 
 Makes Code 128 barcodes for kit numbers, plus three saved "wildcard" barcodes.
-One .NET MAUI Blazor Hybrid app for **Android** and **Windows**.
 
 - Type a kit number (digits only) and get two barcodes: `KITWA<number>` and `KITIN<number>`.
 - Three wildcards hold any value you set (up to 30 keyboard characters) and are remembered.
-  Swipe between them (or use the arrows) and tap one to change it.
 - On Android, Wildcard 3 can also be filled by scanning a barcode with the camera.
 
-Everything runs on the device. There are no online services, and the Android app does not
-request internet permission, so it cannot send anything off the phone.
+Everything runs on the device. There are no online services, and the Android apps do not
+request internet permission, so they cannot send anything off the phone.
 
-## Project layout
+## Projects
+
+The solution (`BarcodeLOC.slnx`) holds separate, independent apps:
+
+| Folder | What it is |
+| --- | --- |
+| `BarcodeLOC/` | The original **Windows** app (WPF). |
+| `BarcodeLOC.Android/` | The original **Android** app (.NET for Android, native screens). App ID `com.barcodeloc.app`. |
+| `BarcodeLOC.Hybrid/` | A **.NET MAUI Blazor Hybrid** app: one project that builds for both Android and Windows, with the screens written in Blazor. App ID `com.barcodeloc.hybrid`. |
+| `BarcodeLOC.Hybrid.Tests/` | Tests for the hybrid app (run on any OS). |
+
+Each app is built, installed and updated on its own and keeps its own saved wildcards.
+Because the hybrid app has its own app ID, it installs next to the original Android app instead of
+replacing it. Both show up as "Barcode Creator" on the phone; the hybrid one has the dark barcode icon.
+
+The original Windows and Android apps are unchanged; open the solution in Visual Studio and build them as before.
+
+## The hybrid app (BarcodeLOC.Hybrid)
+
+Same features as the original apps. Swipe between the wildcards (or use the arrows) and tap one to change it;
+Enter saves, Esc cancels, and the Android back button closes the dialog.
 
 ```
-BarcodeLOC/                     the app (one project for Android and Windows)
+BarcodeLOC.Hybrid/
   Barcodes/                     Code 128 encoder and the kit/wildcard rules (plain C#)
   Services/                     wildcard storage, camera scanner interface, back button
   Components/                   the user interface (Blazor/Razor)
@@ -25,13 +43,12 @@ BarcodeLOC/                     the app (one project for Android and Windows)
   Platforms/Android/            Android start-up and the camera scanner (ScanActivity.cs)
   Platforms/Windows/            Windows start-up
   Resources/                    app icon and splash screen
-BarcodeLOC.Tests/               tests (run on any OS)
 ```
 
 The barcodes are drawn on a canvas at the screen's real pixel size, with every bar a whole number
 of pixels wide, so they stay sharp enough to scan from the screen.
 
-## What you need
+### What you need
 
 - Windows PC with **Visual Studio 2026** and the **.NET Multi-platform App UI development** workload
   (this installs the .NET 10 SDK and the Android SDK).
@@ -39,62 +56,59 @@ of pixels wide, so they stay sharp enough to scan from the screen.
 - Phones: Android 7.0 or newer with an up-to-date *Android System WebView* (updated through the Play Store).
 - PCs: Windows 10 version 1809 or newer, or Windows 11 (the Edge WebView2 runtime they include is used).
 
-## Run it while developing
+### Run it while developing
 
-Open `BarcodeLOC.slnx` in Visual Studio, choose **Windows Machine** or your Android phone/emulator
-in the run target list, and press F5.
+Open `BarcodeLOC.slnx` in Visual Studio, set **BarcodeLOC.Hybrid** as the startup project, choose
+**Windows Machine** or your Android phone/emulator in the run target list, and press F5.
 
-## Build the Android app (.apk)
+### Build the Android app (.apk)
 
 ```bash
-dotnet publish BarcodeLOC/BarcodeLOC.csproj -f net10.0-android -c Release
+dotnet publish BarcodeLOC.Hybrid/BarcodeLOC.Hybrid.csproj -f net10.0-android -c Release
 ```
 
-The installable file is `BarcodeLOC/bin/Release/net10.0-android/publish/com.barcodeloc.app-Signed.apk`.
+The installable file is `BarcodeLOC.Hybrid/bin/Release/net10.0-android/publish/com.barcodeloc.hybrid-Signed.apk`.
 Copy it to the phone and open it (allow "install unknown apps" for your file manager when asked),
 or with the phone connected over USB:
 
 ```bash
-adb install -r BarcodeLOC/bin/Release/net10.0-android/publish/com.barcodeloc.app-Signed.apk
+adb install -r BarcodeLOC.Hybrid/bin/Release/net10.0-android/publish/com.barcodeloc.hybrid-Signed.apk
 ```
 
-**Updating phones that have the old Android app:** this version uses the same app ID
-(`com.barcodeloc.app`) and a higher version number (2), so it installs over the old app and keeps the
-saved wildcards. Android only allows that when both were signed with the same key. Release builds are
-signed with the PC's own debug key unless you configure another one, so build on the same PC that built
-the old app. If Android says the app conflicts with an existing one, uninstall the old app first
-(the wildcards then have to be entered again).
+Release builds are signed with the PC's own debug key unless you configure another one. To install an
+update over an earlier hybrid build, build it on the same PC and raise `ApplicationVersion` in
+`BarcodeLOC.Hybrid.csproj`.
 
-## Build the Windows app
+### Build the Windows app
 
 ```bash
-dotnet publish BarcodeLOC/BarcodeLOC.csproj -f net10.0-windows10.0.19041.0 -c Release -r win-x64 -p:SelfContained=true -p:WindowsAppSDKSelfContained=true
+dotnet publish BarcodeLOC.Hybrid/BarcodeLOC.Hybrid.csproj -f net10.0-windows10.0.19041.0 -c Release -r win-x64 -p:SelfContained=true -p:WindowsAppSDKSelfContained=true
 ```
 
-Copy the whole `BarcodeLOC/bin/Release/net10.0-windows10.0.19041.0/win-x64/publish/` folder to the PC
-and run `BarcodeLOC.exe`. Nothing needs to be installed: .NET and the Windows App SDK are inside the folder.
-The first time it runs, it copies the wildcards saved by the old Windows app
-(`%LOCALAPPDATA%\BarcodeLOC\wildcards.json`), if there are any.
+Copy the whole `BarcodeLOC.Hybrid/bin/Release/net10.0-windows10.0.19041.0/win-x64/publish/` folder to the PC
+and run `BarcodeLOC.Hybrid.exe`. Nothing needs to be installed: .NET and the Windows App SDK are inside the folder.
+The first time it runs, it copies in any wildcards saved by the original Windows app on that PC
+(`%LOCALAPPDATA%\BarcodeLOC\wildcards.json`); it only reads that file, so the original app is unaffected.
 
-## Tests
+### Tests
 
 ```bash
-dotnet test BarcodeLOC.Tests
+dotnet test BarcodeLOC.Hybrid.Tests
 ```
 
 They check the Code 128 encoder (every generated barcode is decoded again with ZXing), the kit number
-and wildcard rules, and saving/loading wildcards, including reading the old apps' saved values.
+and wildcard rules, and saving/loading wildcards.
 
-## Troubleshooting
+### Troubleshooting
 
 - **Android shows a blank white screen:** update *Android System WebView* (and Chrome) from the Play Store.
 - **Blank screen only in Release builds, while Debug works:** Debug builds automatically get internet
   permission (Visual Studio needs it to debug), Release builds do not. The app's pages are served from
   inside the app and should not need it; if a particular phone does, add
   `<uses-permission android:name="android.permission.INTERNET" />` to
-  `Platforms/Android/AndroidManifest.xml`. The app still makes no network requests.
+  `BarcodeLOC.Hybrid/Platforms/Android/AndroidManifest.xml`. The app still makes no network requests.
 - **Build error NU1605 (package downgrade) after a Visual Studio update:** raise the version of
-  `Microsoft.AspNetCore.Components.WebView` in `BarcodeLOC.csproj` to the one named in the error.
+  `Microsoft.AspNetCore.Components.WebView` in `BarcodeLOC.Hybrid.csproj` to the one named in the error.
   It is pinned to pick up a security fix in a package Blazor depends on.
 
 ## License
