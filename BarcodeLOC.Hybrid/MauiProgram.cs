@@ -23,6 +23,7 @@ public static class MauiProgram
 		builder.Services.AddMauiBlazorWebView();
 
 		builder.Services.AddSingleton<IWildcardStore>(new WildcardStore(Preferences.Default, LegacyWildcardFile()));
+		builder.Services.AddSingleton<IKitPrefixStore>(new KitPrefixStore(Preferences.Default));
 #if ANDROID
 		builder.Services.AddSingleton<IBarcodeScanner, AndroidBarcodeScanner>();
 #else

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- allowBackup="false": Android's cloud backup must not copy the saved wildcards to the phone's Google account. -->
+    <!-- allowBackup="false": Android's cloud backup must not copy the saved wildcards and kit barcode prefixes to the phone's Google account. -->
     <application android:allowBackup="false" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true"></application>
     <!-- The camera is only used on the phone to scan a barcode into a wildcard.
          No internet permission is requested, so the app cannot send anything off the phone.

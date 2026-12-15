@@ -7,9 +7,9 @@ namespace BarcodeLOC.Hybrid.Tests;
 public class Code128Tests
 {
     [Theory]
-    [InlineData("KITWA123")]
-    [InlineData("KITIN0")]
-    [InlineData("KITWA98765432109876543210")]
+    [InlineData("ABCDE123")]
+    [InlineData("XYZ-0")]
+    [InlineData("ABCDE98765432109876543210")]
     [InlineData("Hello, World! ~{}|")]
     [InlineData(" ")]
     [InlineData("ABCDEFGHIJKLMNOPQRSTUVWXYZ1234")]
@@ -21,7 +21,7 @@ public class Code128Tests
     [Fact]
     public void Encoding_has_the_expected_shape()
     {
-        int[] modules = Code128.Encode("KITWA1");
+        int[] modules = Code128.Encode("ABCDE1");
         // Start + 6 characters + checksum, 6 entries each, then the 7-entry stop pattern.
         Assert.Equal((1 + 6 + 1) * 6 + 7, modules.Length);
         // Every symbol is 11 modules wide; the stop symbol is 13.

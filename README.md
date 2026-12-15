@@ -2,13 +2,13 @@
 
 Makes Code 128 barcodes for kit numbers, plus saved "wildcard" barcodes.
 
-- Type a kit number (digits only) and get two barcodes: `KITWA<number>` and `KITIN<number>`.
+- Type a kit number (digits only) and get two kit barcodes: each is a prefix with the kit number added after it.
 - Wildcards hold any value you set (up to 30 keyboard characters) and are remembered.
 - On Android, a wildcard can also be filled by scanning a barcode with the camera.
 
 Everything runs on the device. There are no online services, and the Android apps do not
 request internet permission, so they cannot send anything off the phone. Android's cloud backup is
-turned off for them too, so the saved wildcards are not copied to the phone's Google account.
+turned off for them too, so what they save on the phone is not copied to its Google account.
 
 ## Projects
 
@@ -25,30 +25,34 @@ Each app is built, installed and updated on its own and keeps its own saved wild
 Because the hybrid app has its own app ID, it installs next to the original Android app instead of
 replacing it. Both show up as "Barcode Creator" on the phone; the hybrid one has the dark barcode icon.
 
-The original Windows and Android apps keep their original behaviour (a fixed three wildcards, and on Android camera
-scanning for Wildcard 3 only); open the solution in Visual Studio and build them as before.
+The original Windows and Android apps keep their original behaviour (fixed kit barcode prefixes, a fixed
+three wildcards, and on Android camera scanning for Wildcard 3 only); open the solution in Visual Studio and
+build them as before.
 
 ## The hybrid app (BarcodeLOC.Hybrid)
 
-Same features as the original apps, with the wildcards under your control. Swipe between them (or use the
-arrows) and tap one to change it; Enter saves, Esc cancels, and the Android back button closes the dialog.
+Same features as the original apps, with the kit barcode prefixes and the wildcards under your control.
+Tap a barcode to change it; Enter saves, Esc cancels, and the Android back button closes the dialog.
 
-- Every wildcard is set the same way: on Android, scan a barcode with the camera or type a value;
-  on Windows, type a value.
+- **Kit barcodes:** tap either box at the top to set the text that goes in front of the kit number (any keyboard
+  text, up to 20 characters); the dialog shows what the barcode will read. No prefixes are built in: a new install
+  starts with both boxes empty, so set them once. Clear empties a box again.
+- Swipe between the wildcards (or use the arrows). Every wildcard is set the same way: on Android, scan a
+  barcode with the camera or type a value; on Windows, type a value.
 - **+ Add wildcard**, next to the carousel title, adds one at the end and opens it straight away.
   A new wildcard left empty is dropped again, so cancelling costs nothing. Up to 20 are kept.
 - **Delete** in the dialog removes that wildcard; the last one left can only be cleared, not deleted.
-- Wildcards are saved on the device: the values and how many there are. Installing this update over an
-  older build keeps the three wildcards (and their values) that were already there.
+- The kit barcode prefixes and the wildcards are saved on the device (for wildcards: the values and how many
+  there are). Installing this update over an older build keeps the wildcards that were already there.
 
 ```
 BarcodeLOC.Hybrid/
   Barcodes/                     Code 128 encoder and the kit/wildcard rules (plain C#)
-  Services/                     wildcard storage, camera scanner interface, back button
+  Services/                     storage for wildcards and kit barcode prefixes, camera scanner interface, back button
   Components/                   the user interface (Blazor/Razor)
     Pages/Home.razor            the main screen
     BarcodeCard.razor           one barcode panel
-    WildcardEditor.razor        the "change wildcard" dialog
+    ValueEditor.razor           the dialog for changing a wildcard or a kit barcode prefix
   wwwroot/                      page shell, styles (app.css) and drawing/input helpers (js/app.js)
   Platforms/Android/            Android start-up and the camera scanner (ScanActivity.cs)
   Platforms/Windows/            Windows start-up
@@ -106,8 +110,8 @@ The first time it runs, it copies in any wildcards saved by the original Windows
 dotnet test BarcodeLOC.Hybrid.Tests
 ```
 
-They check the Code 128 encoder (every generated barcode is decoded again with ZXing), the kit number
-and wildcard rules, and saving and loading wildcards as they are added and deleted.
+They check the Code 128 encoder (every generated barcode is decoded again with ZXing), the kit barcode
+and wildcard rules, and saving and loading the kit barcode prefixes and the wildcards (as they are added and deleted).
 
 ### Troubleshooting
 

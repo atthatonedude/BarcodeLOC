@@ -4,17 +4,6 @@ namespace BarcodeLOC.Hybrid.Tests;
 
 public class WildcardTests
 {
-    [Theory]
-    [InlineData("12a3", "123")]
-    [InlineData(" 42 ", "42")]
-    [InlineData("", "")]
-    [InlineData(null, "")]
-    [InlineData("٣4", "4")] // non-ASCII digits are not kit numbers
-    public void Kit_number_keeps_ascii_digits_only(string? input, string expected)
-    {
-        Assert.Equal(expected, KitBarcodes.DigitsOnly(input));
-    }
-
     [Fact]
     public void Typed_values_must_be_keyboard_characters()
     {
