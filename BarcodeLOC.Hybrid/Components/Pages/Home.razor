@@ -1,6 +1,7 @@
 @page "/"
 @implements IAsyncDisposable
 @inject IWildcardStore Store
+@inject IKitPrefixStore KitPrefixes
 @inject IBarcodeScanner Scanner
 @inject BackButton BackButton
 @inject IJSRuntime JS
@@ -20,8 +21,15 @@
 </section>
 <p class="status" role="status">@(kitNumber.Length == 0 ? "Enter a number to generate barcodes." : "")</p>
 
-<BarcodeCard Value="@KitValue(KitBarcodes.WaPrefix)" EmptyText="@KitBarcodes.WaPrefix" />
-<BarcodeCard Value="@KitValue(KitBarcodes.InPrefix)" EmptyText="@KitBarcodes.InPrefix" />
+@* The kit barcodes: each is a prefix the user sets (tap the box) followed by the kit number. *@
+@for (int i = 0; i < prefixes.Length; i++)
+{
+    int index = i;
+    <BarcodeCard Value="@KitBarcodes.Compose(prefixes[index], kitNumber)"
+                 EmptyText="@KitBarcodes.EmptyText(prefixes[index])"
+                 Tooltip="Click to change the text before the kit number"
+                 OnClick="() => OpenKitEditor(index)" />
+}
 
 <section class="wildcards" aria-label="Wildcard barcodes">
     <div class="wildcard-head">
@@ -62,18 +70,35 @@
 
 @if (editing is int editIndex)
 {
-    <WildcardEditor @key="editIndex"
-                    Index="editIndex"
-                    InitialValue="@wildcards[editIndex]"
-                    CanScan="Scanner.IsSupported"
-                    CanDelete="@(wildcards.Count > Wildcards.MinCount)"
-                    Scanning="scanning"
-                    ScanError="@scanError"
-                    OnSave="value => SaveWildcard(editIndex, value)"
-                    OnClear="() => SaveWildcard(editIndex, string.Empty)"
-                    OnDelete="() => DeleteWildcard(editIndex)"
-                    OnCancel="CancelEditor"
-                    OnScan="ScanAsync" />
+    <ValueEditor @key="@($"wildcard{editIndex}")"
+                 Title="@($"Wildcard {editIndex + 1}")"
+                 InitialValue="@wildcards[editIndex]"
+                 MaxLength="Wildcards.MaxLength"
+                 Check="Wildcards.CheckTyped"
+                 CanScan="Scanner.IsSupported"
+                 CanDelete="@(wildcards.Count > Wildcards.MinCount)"
+                 Scanning="scanning"
+                 ScanError="@scanError"
+                 OnSave="value => SaveWildcard(editIndex, value)"
+                 OnClear="() => SaveWildcard(editIndex, string.Empty)"
+                 OnDelete="() => DeleteWildcard(editIndex)"
+                 OnCancel="CancelEditor"
+                 OnScan="ScanAsync" />
+}
+
+@if (editingKit is int kitIndex)
+{
+    <ValueEditor @key="@($"kit{kitIndex}")"
+                 Title="@($"Kit barcode {kitIndex + 1}")"
+                 Hint="The text at the start of this barcode. The kit number is added after it."
+                 InitialValue="@prefixes[kitIndex]"
+                 MaxLength="KitBarcodes.PrefixMaxLength"
+                 Check="KitBarcodes.CheckPrefix"
+                 Preview="draft => KitBarcodes.Preview(draft, kitNumber)"
+                 Placeholder="Type the text before the kit number"
+                 OnSave="value => SaveKitPrefix(kitIndex, value)"
+                 OnClear="() => SaveKitPrefix(kitIndex, string.Empty)"
+                 OnCancel="CloseKitEditor" />
 }
 
 @if (toast is not null)
@@ -83,10 +108,13 @@
 
 @code {
     private string kitNumber = string.Empty;
+    private string[] prefixes = new string[KitBarcodes.Count];
     private List<string> wildcards = [];
     private int page;
 
     private int? editing;
+    /// <summary>The kit barcode whose prefix is being changed, if any.</summary>
+    private int? editingKit;
     /// <summary>True while the editor is open on a wildcard that was just added.</summary>
     private bool editingNew;
     private bool scanning;
@@ -105,6 +133,7 @@
 
     protected override void OnInitialized()
     {
+        prefixes = KitPrefixes.Load();
         wildcards = [.. Store.Load()];
         backRegistration = BackButton.Register(OnBackButton);
     }
@@ -128,10 +157,21 @@
         }
     }
 
-    private string? KitValue(string prefix) => kitNumber.Length == 0 ? null : prefix + kitNumber;
-
     private void OnKitNumberInput(ChangeEventArgs e) =>
         kitNumber = KitBarcodes.DigitsOnly(e.Value?.ToString());
+
+    // ---------------- Kit barcode prefixes ----------------
+
+    private void OpenKitEditor(int index) => editingKit = index;
+
+    private void CloseKitEditor() => editingKit = null;
+
+    private void SaveKitPrefix(int index, string prefix)
+    {
+        prefixes[index] = prefix;
+        KitPrefixes.Save(index, prefix);
+        CloseKitEditor();
+    }
 
     // ---------------- Carousel ----------------
 
@@ -252,12 +292,14 @@
 
     private bool OnBackButton()
     {
-        if (editing is null)
+        if (editing is null && editingKit is null)
             return false;
 
         _ = InvokeAsync(() =>
         {
-            CancelEditor();
+            if (editing is not null)
+                CancelEditor();
+            CloseKitEditor();
             StateHasChanged();
         });
         return true;

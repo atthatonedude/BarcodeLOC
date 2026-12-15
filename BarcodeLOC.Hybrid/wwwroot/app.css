@@ -397,6 +397,26 @@ button, input {
     font-size: 1.15rem;
 }
 
+/* A line under the dialog's heading saying what the value is for (kit barcode prefixes). */
+.dialog-hint {
+    margin: -6px 0 14px;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+/* What the barcode will read, shown while a kit barcode prefix is typed. */
+.dialog-preview {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+.dialog-preview-value {
+    color: var(--text);
+    font-family: Consolas, "Cascadia Mono", "Roboto Mono", "Droid Sans Mono", monospace;
+}
+
 .or {
     margin: 10px 0 8px;
     text-align: center;

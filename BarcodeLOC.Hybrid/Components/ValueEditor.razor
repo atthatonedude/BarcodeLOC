@@ -1,10 +1,15 @@
 @inject IJSRuntime JS
 
-@* Dialog for changing one wildcard: type a value, scan one (on Android), clear it, or delete the wildcard. *@
+@* Dialog for changing one saved value: a wildcard or a kit barcode prefix.
+   Type a value, scan one (wildcards, on Android), clear it, or delete it (wildcards). *@
 <div class="dialog-backdrop" @onclick="OnCancel">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="wildcard-dialog-title" tabindex="-1"
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="value-dialog-title" tabindex="-1"
          @onclick:stopPropagation="true" @onkeydown="OnDialogKeyDown">
-        <h2 id="wildcard-dialog-title">Wildcard @(Index + 1)</h2>
+        <h2 id="value-dialog-title">@Title</h2>
+        @if (Hint is not null)
+        {
+            <p class="dialog-hint">@Hint</p>
+        }
 
         @if (CanScan)
         {
@@ -20,28 +25,33 @@
                value="@draft"
                @oninput="OnInput"
                @onkeydown="OnInputKeyDown"
-               maxlength="@Wildcards.MaxLength"
-               placeholder="Type a value"
+               maxlength="@MaxLength"
+               placeholder="@Placeholder"
                autocomplete="off"
                autocapitalize="off"
                autocorrect="off"
                spellcheck="false"
                enterkeyhint="done"
-               aria-label="Wildcard @(Index + 1) value"
-               aria-describedby="wildcard-dialog-message" />
+               aria-label="@($"{Title} value")"
+               aria-describedby="value-dialog-message" />
 
         <div class="dialog-info">
-            <span id="wildcard-dialog-message" class="@(Message is null ? null : "error")" role="status">@Message</span>
-            <span class="count">@draft.Length/@Wildcards.MaxLength</span>
+            <span id="value-dialog-message" class="@(Message is null ? null : "error")" role="status">@Message</span>
+            <span class="count">@draft.Length/@MaxLength</span>
         </div>
+
+        @if (Preview?.Invoke(draft) is string preview)
+        {
+            <div class="dialog-preview">Barcode: <span class="dialog-preview-value">@preview</span></div>
+        }
 
         <div class="dialog-buttons">
             <button type="button" class="button quiet" @onclick="OnClear">Clear</button>
             @if (CanDelete)
             {
                 <button type="button" class="button danger" @onclick="OnDelete"
-                        title="Remove this wildcard from the list"
-                        aria-label="Delete wildcard @(Index + 1)">Delete</button>
+                        title="Remove this from the list"
+                        aria-label="@($"Delete {Title}")">Delete</button>
             }
             <span class="spacer"></span>
             <button type="button" class="button quiet" @onclick="OnCancel">Cancel</button>
@@ -51,15 +61,29 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired] public int Index { get; set; }
+    /// <summary>The dialog's heading, e.g. "Wildcard 2" or "Kit barcode 1".</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>An optional line under the heading saying what the value is for.</summary>
+    [Parameter] public string? Hint { get; set; }
 
     /// <summary>The value when the dialog opened.</summary>
     [Parameter] public string InitialValue { get; set; } = string.Empty;
 
+    [Parameter] public int MaxLength { get; set; } = Wildcards.MaxLength;
+
+    /// <summary>Checks the trimmed value before it is saved: returns an error message, or null if it is fine.</summary>
+    [Parameter] public Func<string, string?> Check { get; set; } = Wildcards.CheckTyped;
+
+    /// <summary>Optional: what the barcode will read with the text typed so far (null to show nothing).</summary>
+    [Parameter] public Func<string, string?>? Preview { get; set; }
+
+    [Parameter] public string Placeholder { get; set; } = "Type a value";
+
     /// <summary>Show the "Scan with camera" button.</summary>
     [Parameter] public bool CanScan { get; set; }
 
-    /// <summary>Show the "Delete" button (hidden for the last remaining wildcard, which can only be cleared).</summary>
+    /// <summary>Show the "Delete" button (e.g. hidden for the last remaining wildcard, which can only be cleared).</summary>
     [Parameter] public bool CanDelete { get; set; }
 
     /// <summary>True while the camera screen is open.</summary>
@@ -109,7 +133,7 @@
     private async Task Save()
     {
         string value = draft.Trim();
-        typedError = Wildcards.CheckTyped(value);
+        typedError = Check(value);
         if (typedError is null)
             await OnSave.InvokeAsync(value);
     }

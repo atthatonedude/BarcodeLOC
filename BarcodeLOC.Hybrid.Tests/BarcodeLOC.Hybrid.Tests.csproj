@@ -13,13 +13,14 @@
     <!-- The app project targets Android/Windows, so the plain C# files are compiled in here directly. -->
     <Compile Include="..\BarcodeLOC.Hybrid\Barcodes\*.cs" LinkBase="App\Barcodes" />
     <Compile Include="..\BarcodeLOC.Hybrid\Services\WildcardStore.cs" Link="App\Services\WildcardStore.cs" />
+    <Compile Include="..\BarcodeLOC.Hybrid\Services\KitPrefixStore.cs" Link="App\Services\KitPrefixStore.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
-    <!-- IPreferences, used by WildcardStore. -->
+    <!-- IPreferences, used by WildcardStore and KitPrefixStore. -->
     <PackageReference Include="Microsoft.Maui.Essentials" Version="10.0.130" />
     <!-- Decodes the generated barcodes to prove scanners can read them. -->
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
