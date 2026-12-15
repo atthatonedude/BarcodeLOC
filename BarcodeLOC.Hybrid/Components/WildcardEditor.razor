@@ -1,6 +1,6 @@
 @inject IJSRuntime JS
 
-@* Dialog for changing one wildcard: type a value, scan one (wildcard 3 on Android), or clear it. *@
+@* Dialog for changing one wildcard: type a value, scan one (on Android), clear it, or delete the wildcard. *@
 <div class="dialog-backdrop" @onclick="OnCancel">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="wildcard-dialog-title" tabindex="-1"
          @onclick:stopPropagation="true" @onkeydown="OnDialogKeyDown">
@@ -37,6 +37,12 @@
 
         <div class="dialog-buttons">
             <button type="button" class="button quiet" @onclick="OnClear">Clear</button>
+            @if (CanDelete)
+            {
+                <button type="button" class="button danger" @onclick="OnDelete"
+                        title="Remove this wildcard from the list"
+                        aria-label="Delete wildcard @(Index + 1)">Delete</button>
+            }
             <span class="spacer"></span>
             <button type="button" class="button quiet" @onclick="OnCancel">Cancel</button>
             <button type="button" class="button primary" @onclick="Save">Save</button>
@@ -53,6 +59,9 @@
     /// <summary>Show the "Scan with camera" button.</summary>
     [Parameter] public bool CanScan { get; set; }
 
+    /// <summary>Show the "Delete" button (hidden for the last remaining wildcard, which can only be cleared).</summary>
+    [Parameter] public bool CanDelete { get; set; }
+
     /// <summary>True while the camera screen is open.</summary>
     [Parameter] public bool Scanning { get; set; }
 
@@ -61,6 +70,7 @@
 
     [Parameter] public EventCallback<string> OnSave { get; set; }
     [Parameter] public EventCallback OnClear { get; set; }
+    [Parameter] public EventCallback OnDelete { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
     [Parameter] public EventCallback OnScan { get; set; }
 

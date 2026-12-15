@@ -1,10 +1,10 @@
 # Barcode Creator
 
-Makes Code 128 barcodes for kit numbers, plus three saved "wildcard" barcodes.
+Makes Code 128 barcodes for kit numbers, plus saved "wildcard" barcodes.
 
 - Type a kit number (digits only) and get two barcodes: `KITWA<number>` and `KITIN<number>`.
-- Three wildcards hold any value you set (up to 30 keyboard characters) and are remembered.
-- On Android, Wildcard 3 can also be filled by scanning a barcode with the camera.
+- Wildcards hold any value you set (up to 30 keyboard characters) and are remembered.
+- On Android, a wildcard can also be filled by scanning a barcode with the camera.
 
 Everything runs on the device. There are no online services, and the Android apps do not
 request internet permission, so they cannot send anything off the phone.
@@ -24,12 +24,21 @@ Each app is built, installed and updated on its own and keeps its own saved wild
 Because the hybrid app has its own app ID, it installs next to the original Android app instead of
 replacing it. Both show up as "Barcode Creator" on the phone; the hybrid one has the dark barcode icon.
 
-The original Windows and Android apps are unchanged; open the solution in Visual Studio and build them as before.
+The original Windows and Android apps are unchanged (a fixed three wildcards, and on Android camera
+scanning for Wildcard 3 only); open the solution in Visual Studio and build them as before.
 
 ## The hybrid app (BarcodeLOC.Hybrid)
 
-Same features as the original apps. Swipe between the wildcards (or use the arrows) and tap one to change it;
-Enter saves, Esc cancels, and the Android back button closes the dialog.
+Same features as the original apps, with the wildcards under your control. Swipe between them (or use the
+arrows) and tap one to change it; Enter saves, Esc cancels, and the Android back button closes the dialog.
+
+- Every wildcard is set the same way: on Android, scan a barcode with the camera or type a value;
+  on Windows, type a value.
+- **+ Add wildcard**, next to the carousel title, adds one at the end and opens it straight away.
+  A new wildcard left empty is dropped again, so cancelling costs nothing. Up to 20 are kept.
+- **Delete** in the dialog removes that wildcard; the last one left can only be cleared, not deleted.
+- Wildcards are saved on the device: the values and how many there are. Installing this update over an
+  older build keeps the three wildcards (and their values) that were already there.
 
 ```
 BarcodeLOC.Hybrid/
@@ -97,7 +106,7 @@ dotnet test BarcodeLOC.Hybrid.Tests
 ```
 
 They check the Code 128 encoder (every generated barcode is decoded again with ZXing), the kit number
-and wildcard rules, and saving/loading wildcards.
+and wildcard rules, and saving and loading wildcards as they are added and deleted.
 
 ### Troubleshooting
 

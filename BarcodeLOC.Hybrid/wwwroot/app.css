@@ -201,6 +201,14 @@ button, input {
     margin-top: 10px;
 }
 
+/* The carousel's title, with "+ Add wildcard" on the right. */
+.wildcard-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
 .wildcard-title {
     margin: 0;
     color: var(--muted);
@@ -254,8 +262,12 @@ button, input {
     cursor: default;
 }
 
+/* One dot per wildcard: they fill the row between the arrows and wrap once there are many. */
 .dots {
     display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 4px;
 }
 
@@ -314,6 +326,21 @@ button, input {
 
 .button.quiet:hover, .button.quiet:active {
     background: rgba(37, 99, 235, 0.08);
+}
+
+/* "+ Add wildcard", next to the carousel title. */
+.button.add {
+    padding: 6px 10px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+.button.danger {
+    color: var(--error);
+}
+
+.button.danger:hover, .button.danger:active {
+    background: rgba(185, 28, 28, 0.08);
 }
 
 .button.scan {
@@ -396,9 +423,12 @@ button, input {
     font-variant-numeric: tabular-nums;
 }
 
+/* Clear/Delete on the left, Cancel/Save on the right; they wrap onto two rows on a narrow phone. */
 .dialog-buttons {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
     margin-top: 16px;
 }

@@ -46,10 +46,20 @@ public class WildcardTests
     }
 
     [Fact]
-    public void Only_the_scan_slot_mentions_scanning()
+    public void Every_wildcard_mentions_scanning_where_the_camera_scanner_exists()
     {
-        Assert.Equal("Tap to scan or type a value", Wildcards.EmptyText(Wildcards.ScanSlot, canScan: true));
-        Assert.Equal("Tap to set a value", Wildcards.EmptyText(Wildcards.ScanSlot, canScan: false));
-        Assert.Equal("Tap to set a value", Wildcards.EmptyText(0, canScan: true));
+        Assert.Equal("Tap to scan or type a value", Wildcards.EmptyText(canScan: true));
+        Assert.Equal("Tap to set a value", Wildcards.EmptyText(canScan: false));
+    }
+
+    [Theory]
+    [InlineData(3, 3)]
+    [InlineData(1, 1)]
+    [InlineData(0, Wildcards.MinCount)]
+    [InlineData(-7, Wildcards.MinCount)]
+    [InlineData(Wildcards.MaxCount + 1, Wildcards.MaxCount)]
+    public void The_number_of_wildcards_stays_within_its_limits(int count, int expected)
+    {
+        Assert.Equal(expected, Wildcards.ClampCount(count));
     }
 }

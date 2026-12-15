@@ -7,6 +7,7 @@
     // so edges stay sharp (blurry or uneven bars are what makes barcodes hard to scan).
 
     const barcodes = new WeakMap(); // canvas -> { modules, quietZone, width, height }
+    const observed = new Set();     // the canvases being watched for resizes
 
     const resizeObserver = typeof ResizeObserver === 'function'
         ? new ResizeObserver(entries => {
@@ -30,10 +31,12 @@
 
     function drawBarcode(canvas, modules, quietZone) {
         if (!canvas) return;
+        dropDetached();
         let state = barcodes.get(canvas);
         if (!state) {
             state = { modules: [], quietZone: 10, width: 0, height: 0 };
             barcodes.set(canvas, state);
+            observed.add(canvas);
             if (resizeObserver) {
                 try {
                     resizeObserver.observe(canvas, { box: 'device-pixel-content-box' });
@@ -50,7 +53,16 @@
     function forgetBarcode(canvas) {
         if (!canvas) return;
         barcodes.delete(canvas);
+        observed.delete(canvas);
         if (resizeObserver) resizeObserver.unobserve(canvas);
+    }
+
+    // A deleted wildcard's canvas leaves the page before its component can say goodbye,
+    // so stop watching the ones that are no longer in it.
+    function dropDetached() {
+        for (const canvas of observed) {
+            if (!canvas.isConnected) forgetBarcode(canvas);
+        }
     }
 
     function render(canvas, state) {

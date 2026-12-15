@@ -55,9 +55,10 @@
         {
             await JS.InvokeVoidAsync("barcodeLoc.forgetBarcode", canvas);
         }
-        catch (JSDisconnectedException)
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
         {
-            // The page is already gone.
+            // The page is already gone, or this canvas has been taken off it (a deleted wildcard):
+            // either way there is nothing left to forget. app.js drops such canvases on its own.
         }
     }
 }

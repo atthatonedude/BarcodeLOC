@@ -24,15 +24,18 @@
 <BarcodeCard Value="@KitValue(KitBarcodes.InPrefix)" EmptyText="@KitBarcodes.InPrefix" />
 
 <section class="wildcards" aria-label="Wildcard barcodes">
-    <h2 class="wildcard-title">Wildcard @(page + 1) of @Wildcards.Count</h2>
+    <div class="wildcard-head">
+        <h2 class="wildcard-title">Wildcard @(page + 1) of @wildcards.Count</h2>
+        <button type="button" class="button quiet add" @onclick="AddWildcard">+ Add wildcard</button>
+    </div>
 
     <div class="carousel" @ref="carousel">
-        @for (int i = 0; i < Wildcards.Count; i++)
+        @for (int i = 0; i < wildcards.Count; i++)
         {
             int index = i;
             <div class="carousel-page" aria-label="Wildcard @(index + 1)">
                 <BarcodeCard Value="@wildcards[index]"
-                             EmptyText="@Wildcards.EmptyText(index, Scanner.IsSupported)"
+                             EmptyText="@Wildcards.EmptyText(Scanner.IsSupported)"
                              Tooltip="Click to edit this wildcard"
                              OnClick="() => OpenEditor(index)" />
             </div>
@@ -43,7 +46,7 @@
         <button type="button" class="pager-arrow" aria-label="Previous wildcard"
                 disabled="@(page == 0)" @onclick="() => GoToPage(page - 1)">◀</button>
         <div class="dots">
-            @for (int i = 0; i < Wildcards.Count; i++)
+            @for (int i = 0; i < wildcards.Count; i++)
             {
                 int index = i;
                 <button type="button" class="dot @(index == page ? "current" : null)"
@@ -52,7 +55,7 @@
             }
         </div>
         <button type="button" class="pager-arrow" aria-label="Next wildcard"
-                disabled="@(page == Wildcards.Count - 1)" @onclick="() => GoToPage(page + 1)">▶</button>
+                disabled="@(page == wildcards.Count - 1)" @onclick="() => GoToPage(page + 1)">▶</button>
     </div>
     <p class="hint">@(OperatingSystem.IsAndroid() ? "Swipe left or right · tap a barcode to edit" : "Use the arrows to switch · click a barcode to edit")</p>
 </section>
@@ -62,12 +65,14 @@
     <WildcardEditor @key="editIndex"
                     Index="editIndex"
                     InitialValue="@wildcards[editIndex]"
-                    CanScan="@(editIndex == Wildcards.ScanSlot && Scanner.IsSupported)"
+                    CanScan="Scanner.IsSupported"
+                    CanDelete="@(wildcards.Count > Wildcards.MinCount)"
                     Scanning="scanning"
                     ScanError="@scanError"
                     OnSave="value => SaveWildcard(editIndex, value)"
                     OnClear="() => SaveWildcard(editIndex, string.Empty)"
-                    OnCancel="CloseEditor"
+                    OnDelete="() => DeleteWildcard(editIndex)"
+                    OnCancel="CancelEditor"
                     OnScan="ScanAsync" />
 }
 
@@ -78,10 +83,12 @@
 
 @code {
     private string kitNumber = string.Empty;
-    private string[] wildcards = new string[Wildcards.Count];
+    private List<string> wildcards = [];
     private int page;
 
     private int? editing;
+    /// <summary>True while the editor is open on a wildcard that was just added.</summary>
+    private bool editingNew;
     private bool scanning;
     private string? scanError;
 
@@ -93,23 +100,32 @@
     private DotNetObjectReference<Home>? self;
     private IDisposable? backRegistration;
 
+    /// <summary>The page to bring into view once the carousel has been drawn again (it may have grown or shrunk).</summary>
+    private int? scrollTo;
+
     protected override void OnInitialized()
     {
-        wildcards = Store.Load();
+        wildcards = [.. Store.Load()];
         backRegistration = BackButton.Register(OnBackButton);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
-            return;
+        if (firstRender)
+        {
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("barcodeLoc.digitsOnly", kitInput);
+            await JS.InvokeVoidAsync("barcodeLoc.initCarousel", carousel, self);
+            // Ready to type straight away on Windows. (On a phone this would pop the keyboard over the barcodes.)
+            if (!OperatingSystem.IsAndroid())
+                await kitInput.FocusAsync();
+        }
 
-        self = DotNetObjectReference.Create(this);
-        await JS.InvokeVoidAsync("barcodeLoc.digitsOnly", kitInput);
-        await JS.InvokeVoidAsync("barcodeLoc.initCarousel", carousel, self);
-        // Ready to type straight away on Windows. (On a phone this would pop the keyboard over the barcodes.)
-        if (!OperatingSystem.IsAndroid())
-            await kitInput.FocusAsync();
+        if (scrollTo is int target)
+        {
+            scrollTo = null;
+            await JS.InvokeVoidAsync("barcodeLoc.scrollToPage", carousel, target);
+        }
     }
 
     private string? KitValue(string prefix) => kitNumber.Length == 0 ? null : prefix + kitNumber;
@@ -119,47 +135,88 @@
 
     // ---------------- Carousel ----------------
 
-    private async Task GoToPage(int target)
+    /// <summary>Moves to a wildcard; the scrolling itself happens once the carousel has been drawn.</summary>
+    private void GoToPage(int target)
     {
-        page = Math.Clamp(target, 0, Wildcards.Count - 1);
-        await JS.InvokeVoidAsync("barcodeLoc.scrollToPage", carousel, page);
+        page = Math.Clamp(target, 0, wildcards.Count - 1);
+        scrollTo = page;
     }
 
     /// <summary>Called from JavaScript as the carousel is swiped.</summary>
     [JSInvokable]
     public Task OnCarouselPageChanged(int newPage) => InvokeAsync(() =>
     {
-        newPage = Math.Clamp(newPage, 0, Wildcards.Count - 1);
+        newPage = Math.Clamp(newPage, 0, wildcards.Count - 1);
         if (newPage == page)
             return;
         page = newPage;
         StateHasChanged();
     });
 
+    // ---------------- Adding and deleting ----------------
+
+    /// <summary>Adds an empty wildcard at the end and opens it, ready to scan or type.</summary>
+    private void AddWildcard()
+    {
+        if (wildcards.Count >= Wildcards.MaxCount)
+        {
+            ShowToast(Wildcards.FullText);
+            return;
+        }
+
+        wildcards.Add(string.Empty);
+        Store.Save(wildcards);
+        GoToPage(wildcards.Count - 1);
+        OpenEditor(page, isNew: true);
+    }
+
+    private void DeleteWildcard(int index)
+    {
+        wildcards.RemoveAt(index);
+        Store.Save(wildcards);
+        CloseEditor();
+        GoToPage(index); // the next wildcard takes its place (or the new last one)
+        ShowToast($"Wildcard {index + 1} deleted.");
+    }
+
     // ---------------- Editing ----------------
 
-    private void OpenEditor(int index)
+    private void OpenEditor(int index, bool isNew = false)
     {
         editing = index;
+        editingNew = isNew;
         scanError = null;
+    }
+
+    /// <summary>Closes the dialog. A wildcard that was just added and left empty is dropped again.</summary>
+    private void CancelEditor()
+    {
+        if (editingNew && editing is int index && wildcards[index].Length == 0)
+        {
+            wildcards.RemoveAt(index);
+            Store.Save(wildcards);
+            GoToPage(index);
+        }
+        CloseEditor();
     }
 
     private void CloseEditor()
     {
         editing = null;
+        editingNew = false;
         scanError = null;
     }
 
     private void SaveWildcard(int index, string value)
     {
         wildcards[index] = value;
-        Store.Save(index, value);
+        Store.Save(wildcards);
         CloseEditor();
     }
 
     private async Task ScanAsync()
     {
-        if (scanning)
+        if (scanning || editing is not int index)
             return;
 
         scanning = true;
@@ -179,7 +236,7 @@
             scanning = false;
         }
 
-        if (text is null || editing != Wildcards.ScanSlot)
+        if (text is null || editing != index)
             return; // cancelled, or the dialog was closed meanwhile
 
         string? problem = Wildcards.CheckScanned(text);
@@ -189,7 +246,7 @@
             return;
         }
 
-        SaveWildcard(Wildcards.ScanSlot, text);
+        SaveWildcard(index, text);
         ShowToast($"Scanned: {text}");
     }
 
@@ -200,7 +257,7 @@
 
         _ = InvokeAsync(() =>
         {
-            CloseEditor();
+            CancelEditor();
             StateHasChanged();
         });
         return true;

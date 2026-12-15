@@ -1,4 +1,5 @@
 using System.Text.Json;
+using BarcodeLOC.Hybrid.Barcodes;
 using BarcodeLOC.Hybrid.Services;
 using Microsoft.Maui.Storage;
 
@@ -11,18 +12,55 @@ public class WildcardStoreTests : IDisposable
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
     [Fact]
-    public void Saves_in_the_wildcards_preferences_with_one_key_per_slot()
+    public void Saves_in_the_wildcards_preferences_with_one_key_per_wildcard()
     {
         var prefs = new FakePreferences();
         prefs.Set("wildcard0", "FROM-OLD-APP", "wildcards");
         prefs.Set("wildcard2", "SCANNED", "wildcards");
 
+        // No saved count: the three wildcards every earlier version of the app had.
         var store = new WildcardStore(prefs);
         Assert.Equal(["FROM-OLD-APP", "", "SCANNED"], store.Load());
 
-        store.Save(1, "NEW");
+        store.Save(["FROM-OLD-APP", "NEW", "SCANNED"]);
         Assert.Equal("NEW", prefs.Get("wildcard1", "", "wildcards"));
         Assert.Equal(["FROM-OLD-APP", "NEW", "SCANNED"], new WildcardStore(prefs).Load());
+    }
+
+    [Fact]
+    public void Added_wildcards_are_loaded_again()
+    {
+        var prefs = new FakePreferences();
+        new WildcardStore(prefs).Save(["A", "B", "C", "D", "E"]);
+
+        Assert.Equal(["A", "B", "C", "D", "E"], new WildcardStore(prefs).Load());
+        Assert.Equal(5, prefs.Get("wildcardCount", 0, "wildcards"));
+    }
+
+    [Fact]
+    public void Deleted_wildcards_do_not_come_back()
+    {
+        var prefs = new FakePreferences();
+        var store = new WildcardStore(prefs);
+        store.Save(["A", "B", "C", "D"]);
+
+        store.Save(["A", "C"]); // B and D deleted; the ones after them moved up
+
+        Assert.Equal(["A", "C"], new WildcardStore(prefs).Load());
+        Assert.False(prefs.ContainsKey("wildcard2", "wildcards"));
+        Assert.False(prefs.ContainsKey("wildcard3", "wildcards"));
+    }
+
+    [Fact]
+    public void A_saved_count_outside_the_limits_is_brought_back_into_range()
+    {
+        var prefs = new FakePreferences();
+
+        prefs.Set("wildcardCount", 500, "wildcards");
+        Assert.Equal(Wildcards.MaxCount, new WildcardStore(prefs).Load().Length);
+
+        prefs.Set("wildcardCount", 0, "wildcards");
+        Assert.Single(new WildcardStore(prefs).Load()); // Wildcards.MinCount: there is always one left
     }
 
     [Fact]
@@ -34,18 +72,18 @@ public class WildcardStoreTests : IDisposable
     }
 
     [Fact]
-    public void Save_rejects_unknown_slots()
+    public void Save_rejects_an_impossible_number_of_wildcards()
     {
         var store = new WildcardStore(new FakePreferences());
-        Assert.Throws<ArgumentOutOfRangeException>(() => store.Save(3, "x"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => store.Save(-1, "x"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.Save([]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.Save(new string[Wildcards.MaxCount + 1]));
     }
 
     [Fact]
     public void Imports_the_original_windows_file_once_without_overwriting()
     {
         string file = Path.Combine(folder, "wildcards.json");
-        File.WriteAllText(file, JsonSerializer.Serialize(new[] { "OLD-1", "OLD-2", "bad\u0001" }));
+        File.WriteAllText(file, JsonSerializer.Serialize(new[] { "OLD-1", "OLD-2", "bad" }));
         var prefs = new FakePreferences();
         prefs.Set("wildcard1", "ALREADY-SET", "wildcards");
 
@@ -53,7 +91,7 @@ public class WildcardStoreTests : IDisposable
 
         // Cleared after the import: it must not come back on the next start.
         var store = new WildcardStore(prefs, file);
-        store.Save(0, "");
+        store.Save(["", "ALREADY-SET", ""]);
         Assert.Equal(["", "ALREADY-SET", ""], new WildcardStore(prefs, file).Load());
     }
 
