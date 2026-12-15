@@ -361,3 +361,11 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Signing keys and certificates: never commit these (keep them outside the repository folder).
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+*.snk

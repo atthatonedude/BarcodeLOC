@@ -7,7 +7,8 @@ Makes Code 128 barcodes for kit numbers, plus saved "wildcard" barcodes.
 - On Android, a wildcard can also be filled by scanning a barcode with the camera.
 
 Everything runs on the device. There are no online services, and the Android apps do not
-request internet permission, so they cannot send anything off the phone.
+request internet permission, so they cannot send anything off the phone. Android's cloud backup is
+turned off for them too, so the saved wildcards are not copied to the phone's Google account.
 
 ## Projects
 
@@ -24,7 +25,7 @@ Each app is built, installed and updated on its own and keeps its own saved wild
 Because the hybrid app has its own app ID, it installs next to the original Android app instead of
 replacing it. Both show up as "Barcode Creator" on the phone; the hybrid one has the dark barcode icon.
 
-The original Windows and Android apps are unchanged (a fixed three wildcards, and on Android camera
+The original Windows and Android apps keep their original behaviour (a fixed three wildcards, and on Android camera
 scanning for Wildcard 3 only); open the solution in Visual Studio and build them as before.
 
 ## The hybrid app (BarcodeLOC.Hybrid)
