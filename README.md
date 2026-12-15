@@ -6,9 +6,10 @@ Makes Code 128 barcodes for kit numbers, plus saved "wildcard" barcodes.
 - Wildcards hold any value you set (up to 30 keyboard characters) and are remembered.
 - On Android, a wildcard can also be filled by scanning a barcode with the camera.
 
-Everything runs on the device. There are no online services, and the Android apps do not
-request internet permission, so they cannot send anything off the phone. Android's cloud backup is
-turned off for them too, so what they save on the phone is not copied to its Google account.
+Everything runs on the device, and nothing you enter or scan is sent anywhere. The original Android app
+has no internet permission at all. The hybrid app uses the internet for one thing only: downloading its own
+updates from this repository's GitHub releases (see [RELEASING.md](RELEASING.md)). Android's cloud backup is
+turned off for both, so what they save on the phone is not copied to its Google account.
 
 ## Projects
 
@@ -44,17 +45,22 @@ Tap a barcode to change it; Enter saves, Esc cancels, and the Android back butto
 - **Delete** in the dialog removes that wildcard; the last one left can only be cleared, not deleted.
 - The kit barcode prefixes and the wildcards are saved on the device (for wildcards: the values and how many
   there are). Installing this update over an older build keeps the wildcards that were already there.
+- **Updates (Android):** released versions update themselves from this repository's GitHub releases, like an app
+  from the Play Store: a banner offers a new version, **Check for updates** at the bottom checks right away, and on
+  Android 12 and newer updates install in the background. How to publish a version: [RELEASING.md](RELEASING.md).
 
 ```
 BarcodeLOC.Hybrid/
   Barcodes/                     Code 128 encoder and the kit/wildcard rules (plain C#)
   Services/                     storage for wildcards and kit barcode prefixes, camera scanner interface, back button
+  Updates/                      self-updating: the signed update file, downloads, and the update flow (plain C#)
   Components/                   the user interface (Blazor/Razor)
     Pages/Home.razor            the main screen
     BarcodeCard.razor           one barcode panel
     ValueEditor.razor           the dialog for changing a wildcard or a kit barcode prefix
+    UpdatePanel.razor           the update banner, and the panel shown while an update installs
   wwwroot/                      page shell, styles (app.css) and drawing/input helpers (js/app.js)
-  Platforms/Android/            Android start-up and the camera scanner (ScanActivity.cs)
+  Platforms/Android/            Android start-up, the camera scanner (ScanActivity.cs) and the updater (AndroidUpdater.cs)
   Platforms/Windows/            Windows start-up
   Resources/                    app icon and splash screen
 ```
@@ -75,7 +81,13 @@ of pixels wide, so they stay sharp enough to scan from the screen.
 Open `BarcodeLOC.slnx` in Visual Studio, set **BarcodeLOC.Hybrid** as the startup project, choose
 **Windows Machine** or your Android phone/emulator in the run target list, and press F5.
 
+On Android, these Debug builds install as a separate app, **Barcode Creator (test)**, next to the released one,
+so testing never replaces the release on a phone or its saved data. They don't look for updates.
+
 ### Build the Android app (.apk)
+
+To get a new version onto your phones, publish a release instead (see [RELEASING.md](RELEASING.md)): GitHub
+builds and signs it, and the phones update themselves. To build an APK by hand:
 
 ```bash
 dotnet publish BarcodeLOC.Hybrid/BarcodeLOC.Hybrid.csproj -f net10.0-android -c Release
@@ -89,9 +101,9 @@ or with the phone connected over USB:
 adb install -r BarcodeLOC.Hybrid/bin/Release/net10.0-android/publish/com.barcodeloc.hybrid-Signed.apk
 ```
 
-Release builds are signed with the PC's own debug key unless you configure another one. To install an
-update over an earlier hybrid build, build it on the same PC and raise `ApplicationVersion` in
-`BarcodeLOC.Hybrid.csproj`.
+A hand-built APK is signed with the PC's own debug key unless you configure another one, and is version 1.0.0
+unless you add `-p:Version=X.Y.Z`. Android only installs it over an earlier build with the same key and a lower
+version.
 
 ### Build the Windows app
 
@@ -111,16 +123,14 @@ dotnet test BarcodeLOC.Hybrid.Tests
 ```
 
 They check the Code 128 encoder (every generated barcode is decoded again with ZXing), the kit barcode
-and wildcard rules, and saving and loading the kit barcode prefixes and the wildcards (as they are added and deleted).
+and wildcard rules, saving and loading the kit barcode prefixes and the wildcards (as they are added and deleted),
+and updating: the signed update file is checked, a download with the wrong fingerprint is thrown away, and the
+banner and update panel go through the right steps.
 
 ### Troubleshooting
 
 - **Android shows a blank white screen:** update *Android System WebView* (and Chrome) from the Play Store.
-- **Blank screen only in Release builds, while Debug works:** Debug builds automatically get internet
-  permission (Visual Studio needs it to debug), Release builds do not. The app's pages are served from
-  inside the app and should not need it; if a particular phone does, add
-  `<uses-permission android:name="android.permission.INTERNET" />` to
-  `BarcodeLOC.Hybrid/Platforms/Android/AndroidManifest.xml`. The app still makes no network requests.
+- **Updates don't arrive, or won't install:** see Troubleshooting in [RELEASING.md](RELEASING.md).
 - **Build error NU1605 (package downgrade) after a Visual Studio update:** raise the version of
   `Microsoft.AspNetCore.Components.WebView` in `BarcodeLOC.Hybrid.csproj` to the one named in the error.
   It is pinned to pick up a security fix in a package Blazor depends on.

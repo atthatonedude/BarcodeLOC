@@ -2,9 +2,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- allowBackup="false": Android's cloud backup must not copy the saved wildcards and kit barcode prefixes to the phone's Google account. -->
     <application android:allowBackup="false" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true"></application>
-    <!-- The camera is only used on the phone to scan a barcode into a wildcard.
-         No internet permission is requested, so the app cannot send anything off the phone.
-         (Debug builds get internet permission added automatically so Visual Studio can debug them.) -->
+
+    <!-- The camera is only used on the phone to scan a barcode into a wildcard. Camera frames never leave the phone. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- Self-updating (Platforms/Android/AndroidUpdater.cs, RELEASING.md). The internet is used only to download new
+         versions of Barcode Creator from this project's GitHub releases; the app never uploads anything, so the
+         wildcards, kit barcode prefixes and scans stay on the phone. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Install the downloaded update (Android asks the user once to allow this). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12 and newer: install updates of this app without a confirmation tap. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Keep the background update check scheduled after the phone restarts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

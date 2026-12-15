@@ -1,0 +1,74 @@
+# Builds and tests the hybrid app on every push and pull request. Nothing is published here:
+# releases to phones are made by release.yml (see RELEASING.md).
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Run tests
+        run: dotnet test BarcodeLOC.Hybrid.Tests --configuration Release
+      - name: Check the release tool builds
+        run: dotnet build tools/ReleaseTool --configuration Release
+
+  android:
+    name: Android app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - name: Install the .NET MAUI Android workload
+        run: dotnet workload install maui-android
+      - name: Install missing Android SDK parts
+        run: >
+          dotnet build BarcodeLOC.Hybrid/BarcodeLOC.Hybrid.csproj -t:InstallAndroidDependencies -f net10.0-android
+          -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+      - name: Build APK
+        # Signed with a throwaway key: CI builds are for checking only, never for installing on phones.
+        run: dotnet publish BarcodeLOC.Hybrid/BarcodeLOC.Hybrid.csproj -c Release -f net10.0-android -o out
+      - name: Check the APK
+        run: tools/check-apk.sh out/*-Signed.apk 1000000 1.0.0
+
+  scripts:
+    name: PowerShell scripts parse
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check tools/*.ps1 parse in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $failed = $false
+          foreach ($script in Get-ChildItem tools -Filter *.ps1) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$null, [ref]$errors) | Out-Null
+            foreach ($e in $errors) { Write-Host "::error file=tools/$($script.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
+          }
+          if ($failed) { exit 1 }

@@ -1,0 +1,139 @@
+@implements IDisposable
+@inject UpdateService Updates
+@inject BackButton BackButton
+
+@* Shows the state of UpdateService: a banner offering an optional update, and a panel that covers the app
+   while a required update, or one the user started, is downloaded and installed. *@
+
+@if (Updates.ShowOffer && Updates.Release is { } offer)
+{
+    <div class="update-banner" role="status">
+        <div class="update-banner-text">
+            <strong>Update available: version @offer.Version</strong>
+            @if (offer.Notes.Length > 0)
+            {
+                <span class="update-notes">@offer.Notes</span>
+            }
+        </div>
+        <div class="update-banner-buttons">
+            <button type="button" class="button quiet" @onclick="Updates.Postpone">Later</button>
+            <button type="button" class="button primary" @onclick="Updates.StartAsync">Update</button>
+        </div>
+    </div>
+}
+
+@if (Updates.ShowPanel && Updates.Release is { } release)
+{
+    bool required = Updates.IsRequired;
+    <div class="update-panel" role="dialog" aria-modal="true" aria-labelledby="update-title">
+        <div class="update-card">
+            @switch (Updates.Phase)
+            {
+                case UpdatePhase.NeedsPermission:
+                    <h2 id="update-title">Allow updates</h2>
+                    <p>To install Barcode Creator @release.Version, Android needs your permission once.</p>
+                    <p>Tap <strong>Allow</strong>, turn on <strong>Allow from this source</strong>, then come back to Barcode Creator.</p>
+                    <div class="update-buttons">
+                        @if (required)
+                        {
+                            <button type="button" class="button quiet" @onclick="Updates.CloseApp">Close app</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="button quiet" @onclick="Updates.Postpone">Later</button>
+                        }
+                        <button type="button" class="button primary" @onclick="Updates.AllowInstalls">Allow</button>
+                    </div>
+                    break;
+
+                case UpdatePhase.Failed:
+                    <h2 id="update-title">@(required ? "Update required" : "Update failed")</h2>
+                    <p>@(required
+                        ? $"Barcode Creator {release.Version} must be installed before the app can be used."
+                        : $"Barcode Creator {release.Version} wasn't installed.")</p>
+                    <p class="update-error" role="alert">@Updates.Error</p>
+                    <div class="update-buttons">
+                        @if (required)
+                        {
+                            <button type="button" class="button quiet" @onclick="Updates.CloseApp">Close app</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="button quiet" @onclick="Updates.Postpone">Later</button>
+                        }
+                        <button type="button" class="button primary" @onclick="Updates.RetryAsync">Try again</button>
+                    </div>
+                    break;
+
+                default: // Available (about to start), Downloading, Installing
+                    <h2 id="update-title">@(required ? "Update required" : "Updating")</h2>
+                    <p>@(required
+                        ? $"Barcode Creator {release.Version} must be installed before the app can be used."
+                        : $"Installing Barcode Creator {release.Version}.")</p>
+                    @if (release.Notes.Length > 0)
+                    {
+                        <div class="update-whats-new">
+                            <strong>What's new</strong>
+                            <span class="update-notes">@release.Notes</span>
+                        </div>
+                    }
+                    @if (Updates.Phase == UpdatePhase.Installing)
+                    {
+                        <div class="update-progress busy" role="progressbar" aria-label="Installing"><span></span></div>
+                        <p class="update-status">Installing… If Android asks, tap <strong>Update</strong>. Barcode Creator then closes to finish; open it again when it's done.</p>
+                    }
+                    else
+                    {
+                        int percent = (int)Math.Round(Updates.Progress * 100);
+                        <div class="update-progress" role="progressbar" aria-label="Downloading"
+                             aria-valuemin="0" aria-valuemax="100" aria-valuenow="@percent">
+                            <span style="width: @(percent)%"></span>
+                        </div>
+                        <p class="update-status">Downloading… @(percent)%</p>
+                        @if (!required)
+                        {
+                            <div class="update-buttons">
+                                <button type="button" class="button quiet" @onclick="Updates.CancelDownload">Cancel</button>
+                            </div>
+                        }
+                    }
+                    break;
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private IDisposable? backRegistration;
+
+    protected override void OnInitialized()
+    {
+        Updates.Changed += OnUpdatesChanged;
+        backRegistration = BackButton.Register(OnBackButton);
+    }
+
+    private void OnUpdatesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // Android back button while the panel is up: an optional update is put off (a download is cancelled);
+    // a required one leaves the app as usual.
+    private bool OnBackButton()
+    {
+        if (!Updates.ShowPanel || Updates.IsRequired)
+            return false;
+
+        _ = InvokeAsync(() =>
+        {
+            if (Updates.Phase == UpdatePhase.Downloading)
+                Updates.CancelDownload();
+            else if (Updates.Phase != UpdatePhase.Installing)
+                Updates.Postpone();
+        });
+        return true;
+    }
+
+    public void Dispose()
+    {
+        Updates.Changed -= OnUpdatesChanged;
+        backRegistration?.Dispose();
+    }
+}

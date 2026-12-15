@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Command-line helper for releases: creates the update-signing key and signs update.json (see RELEASING.md). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The same code the app uses to read update.json, so what this tool writes is exactly what the app accepts. -->
+    <Compile Include="..\..\BarcodeLOC.Hybrid\Updates\UpdateManifest.cs" Link="UpdateManifest.cs" />
+  </ItemGroup>
+</Project>

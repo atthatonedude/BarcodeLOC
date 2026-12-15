@@ -1,4 +1,5 @@
 using BarcodeLOC.Hybrid.Services;
+using BarcodeLOC.Hybrid.Updates;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.LifecycleEvents;
 
@@ -14,9 +15,19 @@ public static class MauiProgram
 			.ConfigureLifecycleEvents(events =>
 			{
 #if ANDROID
-				// The camera scanner is its own screen; its result comes back through the main activity.
-				events.AddAndroid(android => android.OnActivityResult(
-					(_, requestCode, resultCode, data) => AndroidBarcodeScanner.OnActivityResult(requestCode, resultCode, data)));
+				events.AddAndroid(android => android
+					// The camera scanner is its own screen; its result comes back through the main activity.
+					.OnActivityResult((_, requestCode, resultCode, data) =>
+						AndroidBarcodeScanner.OnActivityResult(requestCode, resultCode, data))
+					// Updates: keep the twice-daily background check scheduled, and check when the app comes to the front.
+					.OnCreate((activity, _) => AndroidUpdater.ScheduleBackgroundChecks(activity))
+					.OnResume(activity =>
+					{
+						AndroidUpdater.IsInForeground = true;
+						if (IPlatformApplication.Current?.Services.GetService(typeof(UpdateService)) is UpdateService updates)
+							_ = updates.OnAppResumedAsync();
+					})
+					.OnPause(_ => AndroidUpdater.IsInForeground = false));
 #endif
 			});
 
@@ -30,6 +41,12 @@ public static class MauiProgram
 		builder.Services.AddSingleton<IBarcodeScanner, NoBarcodeScanner>();
 #endif
 		builder.Services.AddSingleton<BackButton>();
+#if ANDROID
+		builder.Services.AddSingleton<IUpdatePlatform, AndroidUpdatePlatform>();
+#else
+		builder.Services.AddSingleton<IUpdatePlatform>(new NoUpdatePlatform(AppInfo.Current.VersionString));
+#endif
+		builder.Services.AddSingleton(sp => new UpdateService(sp.GetRequiredService<IUpdatePlatform>(), Preferences.Default));
 		builder.Services.AddSingleton(new AppDetails(AppInfo.Current.VersionString));
 
 #if DEBUG

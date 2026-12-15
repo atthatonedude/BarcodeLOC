@@ -20,8 +20,25 @@
     <!-- Its own ID, separate from the original Android app (com.barcodeloc.app), so both can be installed
          on the same phone and this one never replaces the other. -->
     <ApplicationId>com.barcodeloc.hybrid</ApplicationId>
-    <!-- Each new Android release needs a higher ApplicationVersion. -->
-    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <!-- Debug builds (Visual Studio's F5) install as a separate test app next to the released one, so testing never
+         replaces the release on a phone or its saved data, and Android never refuses a test build as a downgrade. -->
+    <ApplicationId Condition="'$(Configuration)' == 'Debug'">com.barcodeloc.hybrid.test</ApplicationId>
+    <ApplicationTitle Condition="'$(Configuration)' == 'Debug'">Barcode Creator (test)</ApplicationTitle>
+    <!--
+      App version as major.minor.patch. Local builds use 1.0.0; the release workflow passes the version being
+      released with -p:Version=X.Y.Z, so this file never needs editing for a release (see RELEASING.md).
+    -->
+    <Version Condition="'$(Version)' == ''">1.0.0</Version>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <!--
+      Whole-number form of the version, used to compare versions and as Android's versionCode:
+      1.2.3 -> 1002003 (minor and patch must stay below 1000). Must match AppVersion.ToCode in Updates/UpdateManifest.cs.
+    -->
+    <_VMajor>$([System.Version]::Parse('$(Version)').Major)</_VMajor>
+    <_VMinor>$([System.Version]::Parse('$(Version)').Minor)</_VMinor>
+    <_VPatch>$([System.Version]::Parse('$(Version)').Build)</_VPatch>
+    <AppVersionCode>$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($(_VMajor), 1000000)), $([MSBuild]::Multiply($(_VMinor), 1000)))), $(_VPatch)))</AppVersionCode>
+    <!-- Windows keeps a small number here; Android uses AppVersionCode (below). -->
     <ApplicationVersion>1</ApplicationVersion>
 
     <!-- Windows: a plain .exe in a folder, no MSIX package or certificate needed. See README.md for publishing. -->
@@ -35,7 +52,32 @@
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
     <!-- Build an installable .apk (Release otherwise makes an .aab, which is only for the Play Store). -->
     <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Android's versionCode: every release must be higher than the one installed. -->
+    <ApplicationVersion>$(AppVersionCode)</ApplicationVersion>
   </PropertyGroup>
+
+  <!--
+    Self-updating (Android; see RELEASING.md). Release builds embed the public half of the update-signing key
+    (update-public-key.pem in the repository root, created by tools/setup-release-keys.ps1) and the address of
+    update.json. The app only installs updates whose update.json is signed with the matching private key.
+    Debug builds (Visual Studio's F5) and builds without the key file never look for updates.
+  -->
+  <PropertyGroup>
+    <UpdatePublicKeyFile>$(MSBuildThisFileDirectory)../update-public-key.pem</UpdatePublicKeyFile>
+    <UpdateFeedUrl Condition="'$(UpdateFeedUrl)' == ''">https://github.com/atthatonedude/BarcodeLOC/releases/latest/download/update.json</UpdateFeedUrl>
+    <EnableUpdates Condition="'$(EnableUpdates)' == '' And '$(Configuration)' == 'Release'">true</EnableUpdates>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(EnableUpdates)' == 'true' And Exists('$(UpdatePublicKeyFile)')">
+    <EmbeddedResource Include="$(UpdatePublicKeyFile)" LogicalName="BarcodeLOC.Hybrid.UpdatePublicKey.pem" Link="update-public-key.pem" />
+    <AssemblyMetadata Include="UpdateFeedUrl" Value="$(UpdateFeedUrl)" />
+  </ItemGroup>
+
+  <!-- The release workflow passes -p:RequireUpdateKey=true so an app that can't update itself is never published. -->
+  <Target Name="CheckUpdatePublicKey" BeforeTargets="PrepareForBuild"
+          Condition="'$(RequireUpdateKey)' == 'true' And ('$(EnableUpdates)' != 'true' Or !Exists('$(UpdatePublicKeyFile)'))">
+    <Error Text="Updates can't be built in: update-public-key.pem is missing from the repository root, or this is not a Release build. Run tools/setup-release-keys.ps1 once and commit the file (see RELEASING.md)." />
+  </Target>
 
   <ItemGroup>
     <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#1F2937" />

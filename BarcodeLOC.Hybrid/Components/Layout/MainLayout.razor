@@ -1,12 +1,71 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject AppDetails Details
+@inject UpdateService Updates
 
 <header class="app-bar">
     <h1>Barcode Creator</h1>
 </header>
 
 <main class="app-main">
+    <UpdatePanel />
     @Body
 </main>
 
-<footer class="app-footer">Version @Details.Version · works offline, nothing leaves this device</footer>
+<footer class="app-footer">
+    <div>Version @Details.Version · nothing you enter leaves this device</div>
+    @if (Updates.IsEnabled)
+    {
+        <button type="button" class="link-button" disabled="@(Updates.Phase == UpdatePhase.Checking)"
+                @onclick="Updates.CheckNowAsync">Check for updates</button>
+    }
+    @if (Updates.CheckMessage is { } message)
+    {
+        <div class="update-check-message" role="status">@message</div>
+    }
+</footer>
+
+@code {
+    private static readonly TimeSpan MessageTime = TimeSpan.FromSeconds(6);
+    private CancellationTokenSource? hideMessage;
+
+    protected override void OnInitialized() => Updates.Changed += OnUpdatesChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // On Android the app's resume event checks too; this covers start-up wherever the page runs.
+        if (firstRender)
+            await Updates.OnAppResumedAsync();
+    }
+
+    private void OnUpdatesChanged() => _ = InvokeAsync(() =>
+    {
+        // The result of "Check for updates" stays on screen for a few seconds.
+        if (Updates.CheckMessage is not null && Updates.Phase != UpdatePhase.Checking)
+        {
+            hideMessage?.Cancel();
+            hideMessage = new CancellationTokenSource();
+            _ = HideMessageLater(hideMessage.Token);
+        }
+        StateHasChanged();
+    });
+
+    private async Task HideMessageLater(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(MessageTime, token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+        await InvokeAsync(Updates.ClearCheckMessage);
+    }
+
+    public void Dispose()
+    {
+        Updates.Changed -= OnUpdatesChanged;
+        hideMessage?.Cancel();
+    }
+}

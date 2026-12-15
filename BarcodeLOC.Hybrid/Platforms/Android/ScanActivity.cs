@@ -18,8 +18,8 @@ using Size = Android.Util.Size;
 /// <summary>
 /// Full-screen camera scanner (a native Android screen shown over the Blazor UI).
 /// Everything runs on the phone: frames come from the built-in camera (Camera2) and are decoded
-/// by ZXing.Net, which is compiled into the app. Nothing is sent anywhere — the app does not
-/// have internet permission. Returns the scanned text in <see cref="ResultExtra"/>.
+/// by ZXing.Net, which is compiled into the app. Camera frames and scanned text never leave
+/// the phone. Returns the scanned text in <see cref="ResultExtra"/>.
 /// </summary>
 [Activity(Label = "Scan barcode",
           Theme = "@android:style/Theme.Material.NoActionBar.Fullscreen",

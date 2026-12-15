@@ -367,5 +367,7 @@ FodyWeavers.xsd
 *.jks
 *.p12
 *.pem
+# ...except the public half of the update-signing key, which the app is built with (RELEASING.md).
+!update-public-key.pem
 *.key
 *.snk

@@ -457,6 +457,146 @@ button, input {
     flex: 1;
 }
 
+/* ---------------- Updates ---------------- */
+
+/* An optional update, offered above the page. */
+.update-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+}
+
+.update-banner-text {
+    flex: 1 1 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.update-banner-buttons {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+}
+
+/* "What's new": release notes keep their line breaks, and long ones scroll instead of pushing the buttons away. */
+.update-notes {
+    max-height: 7.5em;
+    overflow-y: auto;
+    color: var(--muted);
+    font-size: 0.9rem;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+/* Covers the app while a required update, or one the user started, is downloaded and installed. */
+.update-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    padding-top: max(16px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    background: var(--page);
+    overflow-y: auto;
+}
+
+.update-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 20px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.update-card h2 {
+    margin: 0 0 10px;
+    font-size: 1.2rem;
+}
+
+.update-card p {
+    margin: 0 0 10px;
+}
+
+.update-whats-new {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 0 12px;
+}
+
+.update-error {
+    color: var(--error);
+}
+
+.update-status {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.update-progress {
+    height: 8px;
+    margin: 14px 0 8px;
+    overflow: hidden;
+    background: #e5e7eb;
+    border-radius: 4px;
+}
+
+.update-progress span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 150ms linear;
+}
+
+/* No percentage while Android installs: a bar that moves back and forth. */
+.update-progress.busy span {
+    width: 35%;
+    animation: update-busy 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes update-busy {
+    from { transform: translateX(-10%); }
+    to { transform: translateX(200%); }
+}
+
+.update-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 16px;
+}
+
+/* "Check for updates" in the footer. */
+.link-button {
+    margin-top: 4px;
+    padding: 6px 8px;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+}
+
+.link-button:disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
+.update-check-message {
+    color: var(--muted);
+}
+
 /* ---------------- Toast ---------------- */
 
 .toast {
